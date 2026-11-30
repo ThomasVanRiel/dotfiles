@@ -8,6 +8,7 @@ alias et='eza --tree --level=4 --icons --ignore-glob=.git'
 # LESSUTFCHARDEF: treat the Nerd Font private-use ranges as printable so less shows the icons
 etl() { eza --tree --level=4 --icons=always --color=always --ignore-glob=.git "$@" | LESSUTFCHARDEF=E000-F8FF:p,F0000-FFFFD:p less -R; }
 alias gdt='git difftool'
+alias glg='git lg'
 # yazi: `Q` exits *and* cds to the last browsed dir, `q` exits where you started.
 # (Swapped from yazi's defaults via keymap.toml.)
 y() {
