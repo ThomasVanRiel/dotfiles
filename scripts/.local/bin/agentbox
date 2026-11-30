@@ -167,6 +167,38 @@ for link in "$HOME"/.claude/* "$HOME"/.claude/.[!.]*; do
   if [ -e "$target" ]; then args+=(--bind "$target" "$target"); fi
 done
 
+# Git worktrees. A linked worktree's .git is a file pointing into the main
+# repo's .git/worktrees/<name>, and the main repo records each worktree's
+# path. With only $PROJECT bound, both directions break: launched in a
+# worktree, git can't find the object store; launched in the main repo,
+# sibling worktrees don't exist (and `git worktree prune` would drop them).
+# So bind the common git dir and every registered worktree at its own path.
+#
+# A *new* worktree created inside the box only lands on the host if its
+# parent is bound — otherwise it's written into the fake home. Opt in by
+# creating <main>.worktrees/ once on the host; it's bound when it exists, so
+# `git worktree add ../<repo>.worktrees/<branch>` works from inside the box.
+#
+# core.fsmonitor is forced off because the repo config is agent-writable and
+# this git runs on the host, outside the sandbox.
+hostgit=(git -c core.fsmonitor=false -C "$PROJECT")
+if common="$("${hostgit[@]}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; then
+  args+=(--bind "$common" "$common")
+  main=""
+  while IFS= read -r line; do
+    case "$line" in
+      "worktree "*)
+        wt="${line#worktree }"
+        [ -n "$main" ] || main="$wt"   # first entry is the main worktree
+        if [ -d "$wt" ]; then args+=(--bind "$wt" "$wt"); fi
+        ;;
+    esac
+  done < <("${hostgit[@]}" worktree list --porcelain 2>/dev/null)
+  if [ -n "$main" ] && [ -d "$main.worktrees" ]; then
+    args+=(--bind "$main.worktrees" "$main.worktrees")
+  fi
+fi
+
 # exec replaces this shell rather than forking, so there's no leftover parent
 # process and signals plus the exit status pass straight through.
 # "${args[@]}" expands to one shell word per element — the [@] and the quotes
