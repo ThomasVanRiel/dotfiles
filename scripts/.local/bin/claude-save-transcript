@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# ~/.local/bin/claude-save-transcript   — Claude Code SessionEnd hook
+#
+# Copies the ending session's transcript to
+#   ~/.claude/transcripts/<project>/<date>_<title>_<session-id>.jsonl
+# so it outlives Claude Code's own cleanup (cleanupPeriodDays, default 30).
+# ~/.claude is bound into agentbox, so this lands on the host either way.
+#
+# Runs on every SessionEnd, including /clear and on exit after a resume, so
+# the copy is refreshed whenever the session ends again. The title can change
+# between runs, hence the old copy (matched by session id) is replaced.
+# Subagent transcripts live in <session-id>/ next to the .jsonl; copied too.
+set -euo pipefail
+
+input="$(cat)"
+transcript="$(jq -r '.transcript_path // empty' <<<"$input")"
+id="$(jq -r '.session_id // empty' <<<"$input")"
+cwd="$(jq -r '.cwd // empty' <<<"$input")"
+[[ -n "$transcript" && -n "$id" && -s "$transcript" ]] || exit 0
+
+project="$(basename "${cwd:-unknown}")"
+dest="$HOME/.claude/transcripts/$project"
+mkdir -p "$dest"
+
+# A /rename (custom-title) beats the generated ai-title; the last one wins.
+title="$(tac "$transcript" | grep -m1 '"type":"custom-title"' | jq -r '.customTitle // empty' 2>/dev/null || true)"
+[[ -n "$title" ]] || title="$(tac "$transcript" | grep -m1 '"type":"ai-title"' | jq -r '.aiTitle // empty' 2>/dev/null || true)"
+# Filename-safe slug: lowercase, runs of anything else become one dash.
+slug="$(tr '[:upper:]' '[:lower:]' <<<"${title:-untitled}" | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-60)"
+
+# Date of the session's first entry, so the name stays put across resumes.
+started="$(grep -m1 -o '"timestamp":"[0-9-]*' "$transcript" | cut -d'"' -f4 || true)"
+name="${started:-$(date +%F)}_${slug:-untitled}_$id"
+
+# Drop earlier copies of this session saved under a different title.
+for old in "$dest"/*_"$id".jsonl "$dest"/*_"$id"; do
+  [[ -e "$old" && "$old" != "$dest/$name"* ]] && rm -rf -- "$old"
+done
+
+cp -- "$transcript" "$dest/$name.jsonl"
+subdir="${transcript%.jsonl}"
+if [[ -d "$subdir" ]]; then
+  rm -rf -- "$dest/$name"
+  cp -r -- "$subdir" "$dest/$name"
+fi

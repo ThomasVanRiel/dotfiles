@@ -18,6 +18,16 @@
         ]
       }
     ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/bin/claude-save-transcript"
+          }
+        ]
+      }
+    ],
     "PostCompact": [
       {
         "matcher": "",
