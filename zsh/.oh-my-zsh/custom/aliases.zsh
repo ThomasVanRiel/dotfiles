@@ -94,19 +94,10 @@ pacup() {
   read -q "?Proceed with pacman -Syu? [y/N] " && echo && sudo pacman -Syu
 }
 # cd into a running agentbox sandbox: `cdagentbox` -> its /tmp, `cdagentbox /home/thomas` -> elsewhere.
-# The box's /tmp is a private tmpfs, only reachable via /proc/<pid>/root while it runs.
-# Picks the newest claude whose mount namespace differs from ours, i.e. one inside a box.
+# agentbox-root finds the box (fzf picker if several) and prints the path; a script can't cd us itself.
 cdagentbox() {
-  local pid mine="$(readlink /proc/self/ns/mnt)" found=()
-  for pid in $(pgrep -x claude); do
-    [[ "$(readlink /proc/$pid/ns/mnt 2>/dev/null)" != "$mine" ]] && found+=($pid)
-  done
-  if (( ! ${#found} )); then
-    print -u2 'cdagentbox: no running agentbox claude found'
-    return 1
-  fi
-  (( ${#found} > 1 )) && print -u2 "cdagentbox: ${#found} boxes running (${found[*]}), using newest"
-  builtin cd -- "/proc/${found[-1]}/root${1:-/tmp}"
+  local dir
+  dir="$(agentbox-root "$@")" && builtin cd -- "$dir"
 }
 alias pipi="pip"
 alias wgup="sudo WG_QUICK_USERSPACE_IMPLEMENTATION=wireguard-go wg-quick up surfshark"

@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# ~/.local/bin/agentbox-root   — usage: agentbox-root [path-inside-box]
+#
+# Prints the host path of a path inside a running agentbox sandbox (default
+# /tmp). The box's /tmp is a private tmpfs, so the only way in from the host is
+# /proc/<pid>/root of a process inside it, and only while that process runs.
+#
+# A script can't cd the calling shell, so pair it with the `cdagentbox` shell
+# function, which runs `cd "$(agentbox-root "$@")"`.
+set -euo pipefail
+
+sub="${1:-/tmp}"
+mine="$(readlink /proc/self/ns/mnt)"
+
+# Which Claude session is running in a box? ~/.claude/sessions/<pid>.json
+# would say, but every box's claude has the same in-box pid, so those files
+# overwrite each other. Instead: Claude makes /tmp/claude-<uid>/<project>/<session-id>/
+# in the box's private /tmp, and the session's transcript under
+# ~/.claude/projects carries its title. The newest transcript wins (a box can
+# hold several ids after /clear, and some never get a transcript).
+# Prints "<title>\t<last prompt>", or nothing if no session was found.
+session_info() {
+  local root="/proc/$1/root" dir id t best="" best_t=0
+  for dir in "$root"/tmp/claude-"$(id -u)"/*/*-*-*-*-*/; do
+    id="$(basename "$dir")"
+    for t in "$HOME"/.claude/projects/*/"$id".jsonl; do
+      [[ -f "$t" ]] || continue
+      local mt; mt="$(stat -c %Y "$t")"
+      if (( mt > best_t )); then best="$t"; best_t="$mt"; fi
+    done
+  done
+  [[ -n "$best" ]] || return 0
+  # Last title wins; a /rename (custom-title) beats the generated ai-title.
+  # tac + grep -m1 avoids parsing the whole (possibly large) transcript.
+  local custom ai prompt
+  custom="$(tac "$best" | grep -m1 '"type":"custom-title"' | jq -r '.customTitle // empty' 2>/dev/null || true)"
+  ai="$(tac "$best" | grep -m1 '"type":"ai-title"' | jq -r '.aiTitle // empty' 2>/dev/null || true)"
+  prompt="$(tac "$best" | grep -m1 '"type":"last-prompt"' | jq -r '.lastPrompt // empty' 2>/dev/null || true)"
+  printf '%s\t%s' "${custom:-${ai:-untitled}}" "${prompt//[$'\t\n']/ }"
+}
+
+# One line per box: "<pid>\t<title>\t<project>\t<started>\t<last prompt>".
+# A box is a claude process whose mount namespace differs from ours; one per
+# namespace, so a box running several claude processes is listed once.
+declare -A seen=()
+boxes=()
+while read -r pid; do
+  ns="$(readlink "/proc/$pid/ns/mnt" 2>/dev/null)" || continue
+  [[ "$ns" != "$mine" && -z "${seen[$ns]:-}" ]] || continue
+  seen[$ns]=1
+  # The project is bound at the same path inside and out, so the box's cwd
+  # reads as a meaningful host path.
+  project="$(readlink "/proc/$pid/cwd" 2>/dev/null || echo '?')"
+  started="$(ps -o lstart= -p "$pid" 2>/dev/null | xargs || echo '?')"
+  info="$(session_info "$pid")"
+  [[ -n "$info" ]] || info=$'(no session yet)\t'
+  title="${info%%$'\t'*}"
+  prompt="${info#*$'\t'}"
+  boxes+=("$pid"$'\t'"$title"$'\t'"${project/#$HOME/\~}"$'\t'"$started"$'\t'"$prompt")
+done < <(pgrep -x claude || true)
+
+case ${#boxes[@]} in
+  0)
+    echo 'agentbox-root: no running agentbox claude found' >&2
+    exit 1
+    ;;
+  1)
+    choice="${boxes[0]}"
+    ;;
+  *)
+    if ! command -v fzf >/dev/null || [[ ! -t 2 ]]; then
+      echo 'agentbox-root: several boxes running, install fzf or run from a terminal:' >&2
+      printf '%s\n' "${boxes[@]}" | cut -f2-4 | sed 's/^/  /' >&2
+      exit 1
+    fi
+    # fzf draws on /dev/tty, so this works inside $(...) too. Newest first.
+    # The list shows title and project; the preview adds start time and the
+    # last prompt, which tells apart two sessions on the same project.
+    choice="$(printf '%s\n' "${boxes[@]}" | tac |
+      fzf --delimiter='\t' --with-nth=2,3 --tabstop=4 \
+          --height=~50% --reverse --prompt='agentbox> ' \
+          --preview='printf "%s\n%s\nstarted %s\n\nlast prompt:\n%s\n" {2} {3} {4} {5}' \
+          --preview-window='down,7,wrap')" || exit 130
+    ;;
+esac
+
+echo "/proc/${choice%%$'\t'*}/root$sub"
