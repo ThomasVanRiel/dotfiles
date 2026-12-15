@@ -15,22 +15,6 @@ return {
       enabled = function()
         return vim.g.blink_enabled ~= false
       end,
-      keymap = {
-        ["<CR>"] = {},
-        ["<Tab>"] = { "select_and_accept", "snippet_forward", "fallback" },
-      },
-      completion = {
-        menu = {
-          auto_show = function()
-            return not vim.tbl_contains({ "markdown", "markdown.mdx" }, vim.bo.filetype)
-          end,
-        },
-        ghost_text = {
-          enabled = function()
-            return not vim.tbl_contains({ "markdown", "markdown.mdx" }, vim.bo.filetype)
-          end,
-        },
-      },
     },
   },
 }
