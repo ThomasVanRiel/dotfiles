@@ -143,6 +143,17 @@ args=(
   --bind-try "$HOME/.claude.json" "$HOME/.claude.json"
   --bind-try "$HOME/.codex" "$HOME/.codex"
 
+  # Flatpak installations, read-only, so `flatpak run` works inside the box
+  # (e.g. CADCraft's stdio MCP server: `flatpak run --command=cadcraft-cli
+  # ai.storyteller.cadcraft mcp`). Per-app data lands in the fake home's
+  # ~/.var/app. The session bus (/run/user/$UID/bus) is deliberately NOT
+  # bound: apps with org.freedesktop.Flatpak=talk (CADCraft has it) could use
+  # it to run commands on the host via flatpak-spawn --host, and systemd
+  # --user would let anything start host processes. Without a bus, flatpak
+  # just skips its D-Bus proxy, so headless tools still run.
+  --ro-bind-try "$HOME/.local/share/flatpak" "$HOME/.local/share/flatpak"
+  --ro-bind-try /var/lib/flatpak /var/lib/flatpak
+
   # Read-only so the agent commits under your name but can't rewrite git
   # config — which can set core.pager, core.sshCommand and other hooks that
   # execute arbitrary commands.
