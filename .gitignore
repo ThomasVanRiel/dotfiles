@@ -34,5 +34,7 @@
 /tmux/.tmux/resurrect/
 
 # yazi plugins/flavors (managed by `ya pkg`, pinned in package.toml)
-/yazi/.config/yazi/plugins/
+/yazi/.config/yazi/plugins/*
+# ...except plugins written here rather than installed with `ya pkg`.
+!/yazi/.config/yazi/plugins/dxf.yazi/
 /yazi/.config/yazi/flavors/

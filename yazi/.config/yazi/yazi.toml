@@ -33,6 +33,18 @@ group = "repo-status"
 url = "*/"
 run = "repo-status"
 
+# dxf.yazi: CAD drawings rendered through Inkscape's DXF import. Matched by
+# extension, since DXF sniffs as text/plain or image/vnd.dxf. It has to come
+# before mediainfo: the first matching rule wins, and image/vnd.dxf would
+# otherwise go to the image previewer, which cannot decode it.
+[[plugin.prepend_preloaders]]
+url = "*.{dxf,DXF}"
+run = "dxf"
+
+[[plugin.prepend_previewers]]
+url = "*.{dxf,DXF}"
+run = "dxf"
+
 # mediainfo.yazi: EXIF and other media metadata under the preview (needs the
 # `mediainfo` package). It renders the image itself through yazi's built-in
 # previewers, so it replaces them for these types. RAW files are image/* too.
