@@ -91,6 +91,9 @@ args=(
   # does nothing. The config it opens with is the copy synced above.
   --setenv EDITOR "${EDITOR:-nvim}"
   --setenv VISUAL "${VISUAL:-${EDITOR:-nvim}}"
+  # agy (Antigravity CLI) lives in the read-only ~/.local/bin bind, so its
+  # background self-update can only fail. Update it on the host instead.
+  --setenv AGY_CLI_DISABLE_AUTO_UPDATE true
 
   # A *fresh* procfs instance, not a view of the host's. Combined with the PID
   # namespace from --unshare-all it shows only processes inside the sandbox.
@@ -142,6 +145,8 @@ args=(
   --bind-try "$HOME/.claude" "$HOME/.claude"
   --bind-try "$HOME/.claude.json" "$HOME/.claude.json"
   --bind-try "$HOME/.codex" "$HOME/.codex"
+  # Antigravity (agy): settings, conversations, plugins, skills, MCP config.
+  --bind-try "$HOME/.gemini" "$HOME/.gemini"
 
   # Flatpak installations, read-only, so `flatpak run` works inside the box
   # (e.g. CADCraft's stdio MCP server: `flatpak run --command=cadcraft-cli
@@ -166,13 +171,14 @@ args=(
   --chdir "$PROJECT"
 )
 
-# Entries in ~/.claude that are stow symlinks (settings.json, skills, ...)
+# Entries in ~/.claude (and ~/.gemini) that are stow symlinks (settings.json, skills, ...)
 # point into ~/dotfiles, which only exists in the box when it is the project.
 # Everywhere else they dangle and Claude silently starts without the global
 # settings: no status line, model, hooks or plugins. Bind each target at its
 # own path so the links resolve. Writable, like ~/.claude itself, since
 # Claude saves settings changes through the link.
-for link in "$HOME"/.claude/* "$HOME"/.claude/.[!.]*; do
+for link in "$HOME"/.claude/* "$HOME"/.claude/.[!.]* \
+            "$HOME"/.gemini/* "$HOME"/.gemini/antigravity-cli/* "$HOME"/.gemini/config/*; do
   [ -L "$link" ] || continue
   target="$(readlink -f "$link")" || continue
   if [ -e "$target" ]; then args+=(--bind "$target" "$target"); fi
