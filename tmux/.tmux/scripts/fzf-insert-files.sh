@@ -2,10 +2,10 @@
 # Pick files and directories with fzf and type them at the cursor of another
 # pane. Directories come out with a trailing slash. Paths go in
 # bare by default; a pane whose foreground process is known to want a different
-# format gets a prefix instead (currently: Claude Code, which takes @path as a
-# file reference). Handles both
-#   local   pane -> [bwrap ->] claude          listed with local fd
-#   remote  pane -> ssh -> [bwrap ->] claude   listed over ssh
+# format gets a prefix instead (currently: Claude Code and Antigravity (agy),
+# which both take @path as a file reference). Handles both
+#   local   pane -> [bwrap ->] claude|agy          listed with local fd
+#   remote  pane -> ssh -> [bwrap ->] claude|agy   listed over ssh
 #
 # Meant to run inside a tmux popup started from the target pane's directory,
 # so the paths stay relative to that pane's cwd.
@@ -91,12 +91,12 @@ if [ "$PANE_CMD" = "ssh" ]; then
   out="$("${SSH[@]}" sh -s -- "$(printf '%q' "$title")" <<'REMOTE'
 d=$1
 case $d in "~") d=$HOME ;; "~/"*) d=$HOME/${d#"~/"} ;; esac
-cwds=$(for p in $(pgrep -x claude 2>/dev/null); do readlink /proc/$p/cwd; done | sort -u)
+cwds=$(for p in $(pgrep -x 'claude|agy' 2>/dev/null); do readlink /proc/$p/cwd; done | sort -u)
 # Claude owns the title while it runs; then the only clue left is claude itself.
 [ -n "$d" ] || { set -- $cwds; [ $# = 1 ] || exit 4; d=$1; }
 cd "$d" 2>/dev/null || exit 3
 d=$(pwd -P)
-# @refs only when a claude is sitting at, or above, that directory
+# @refs only when a claude or agy is sitting at, or above, that directory
 p=0
 for w in $cwds; do case $d in "$w" | "$w"/*) p=1 ;; esac; done
 case $d in "$HOME"/*) disp="~${d#"$HOME"}" ;; *) disp=$d ;; esac
@@ -121,8 +121,8 @@ else
   # including one where Claude is suspended with C-z — wants plain paths. Add a
   # case here for any other program with its own path syntax.
   case "$PANE_CMD" in
-  claude) PREFIX="@" ;;
-  bwrap) descendant claude >/dev/null && PREFIX="@" || PREFIX="" ;;
+  claude | agy) PREFIX="@" ;;
+  bwrap) descendant 'claude|agy' >/dev/null && PREFIX="@" || PREFIX="" ;;
   *) PREFIX="" ;;
   esac
   LABEL="${PWD/#$HOME/\~}"
