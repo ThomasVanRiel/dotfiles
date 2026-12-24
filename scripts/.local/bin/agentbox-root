@@ -39,9 +39,19 @@ session_info() {
   printf '%s\t%s' "${custom:-${ai:-untitled}}" "${prompt//[$'\t\n']/ }"
 }
 
+# agy keeps no titles we can read cheaply (conversations are sqlite), but its
+# ~/.gemini/antigravity-cli/history.jsonl logs every prompt with its workspace.
+# Prints "agy\t<last prompt in that project>".
+agy_info() {
+  local prompt=""
+  prompt="$(tac "$HOME/.gemini/antigravity-cli/history.jsonl" 2>/dev/null |
+    jq -r --arg w "$1" 'select(.workspace == $w) | .display' 2>/dev/null | head -1 || true)"
+  printf 'agy\t%s' "${prompt//[$'\t\n']/ }"
+}
+
 # One line per box: "<pid>\t<title>\t<project>\t<started>\t<last prompt>".
-# A box is a claude process whose mount namespace differs from ours; one per
-# namespace, so a box running several claude processes is listed once.
+# A box is a claude or agy process whose mount namespace differs from ours; one
+# per namespace, so a box running several such processes is listed once.
 declare -A seen=()
 boxes=()
 while read -r pid; do
@@ -52,16 +62,20 @@ while read -r pid; do
   # reads as a meaningful host path.
   project="$(readlink "/proc/$pid/cwd" 2>/dev/null || echo '?')"
   started="$(ps -o lstart= -p "$pid" 2>/dev/null | xargs || echo '?')"
-  info="$(session_info "$pid")"
+  if [[ "$(cat "/proc/$pid/comm" 2>/dev/null)" == agy ]]; then
+    info="$(agy_info "$project")"
+  else
+    info="$(session_info "$pid")"
+  fi
   [[ -n "$info" ]] || info=$'(no session yet)\t'
   title="${info%%$'\t'*}"
   prompt="${info#*$'\t'}"
   boxes+=("$pid"$'\t'"$title"$'\t'"${project/#$HOME/\~}"$'\t'"$started"$'\t'"$prompt")
-done < <(pgrep -x claude || true)
+done < <(pgrep -x 'claude|agy' || true)
 
 case ${#boxes[@]} in
   0)
-    echo 'agentbox-root: no running agentbox claude found' >&2
+    echo 'agentbox-root: no running agentbox claude or agy found' >&2
     exit 1
     ;;
   1)

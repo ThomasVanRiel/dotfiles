@@ -94,7 +94,7 @@ pacup() {
   echo
   read -q "?Proceed with pacman -Syu? [y/N] " && echo && sudo pacman -Syu
 }
-# cd into a running agentbox sandbox: `cdagentbox` -> its /tmp, `cdagentbox /home/thomas` -> elsewhere.
+# cd into a running agentbox sandbox (claude or agy): `cdagentbox` -> its /tmp, `cdagentbox /home/thomas` -> elsewhere.
 # agentbox-root finds the box (fzf picker if several) and prints the path; a script can't cd us itself.
 cdagentbox() {
   local dir
