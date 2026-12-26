@@ -123,6 +123,16 @@ from, so the paths land at the cursor without a clipboard round-trip:
 - Inside Claude Code itself, `Ctrl-G` opens the prompt in `$EDITOR` if a
   selection is easier to assemble there.
 
+`prefix + F` does the same for code symbols (functions, methods, structs,
+traits, classes, ...) using tree-sitter:
+
+- `Enter` inserts `@path:line (Symbol)` in Claude Code / agy panes and bare
+  `Symbol` everywhere else.
+- `Alt-Enter` inserts the symbol name only; `Ctrl-l` inserts `(@)path:line`
+  only.
+- `Ctrl-g` toggles struct fields, enum variants, and constants; `Tab`
+  multi-selects.
+
 ## restic — browse or restore a backup from the home server
 
 ```sh
