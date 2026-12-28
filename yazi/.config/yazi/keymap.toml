@@ -73,3 +73,15 @@ desc = "Restore last trashed files"
 on = "F"
 run = "plugin smart-filter"
 desc = "Smart filter"
+
+# first-non-directory.yazi: jump past directories to the first file.
+# Rebinds yazi's built-in `gf` (follow symlink) to `gl`.
+[[mgr.prepend_keymap]]
+on = ["g", "f"]
+run = "plugin first-non-directory"
+desc = "Jump to the first file"
+
+[[mgr.prepend_keymap]]
+on = ["g", "l"]
+run = "follow"
+desc = "Follow hovered symlink"
